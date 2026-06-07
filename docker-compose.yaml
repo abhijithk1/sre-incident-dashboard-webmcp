@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  # A healthy server
+  server-a:
+    image: nginx:alpine
+    container_name: webmcp_server_a
+    ports:
+      - "8081:80"
+
+  # A crashing server to simulate an incident (Nginx Syntax Error)
+  server-b:
+    image: nginx:alpine
+    container_name: webmcp_server_b
+    ports:
+      - "8082:80"
+    command: /bin/sh -c "echo 'daemon off; syntax_error_here;' > /etc/nginx/nginx.conf && nginx"
+    restart: always
+
+  # A crashing Node.js API (Simulating a Memory Leak & Stack Trace)
+  api-service:
+    image: node:18-alpine
+    container_name: webmcp_server_c
+    restart: always
+    # Simulates normal operations for 15 seconds, then throws a fatal V8 OOM error
+    command: >
+      node -e "
+        console.log('API Service Booting...');
+        console.log('Connected to database.');
+        setTimeout(() => {
+          console.error('FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory');
+          console.error(' 1: 0x1011d1eb0 node::Abort() [/usr/local/bin/node]');
+          console.error(' 2: 0x1011d20f0 node::OnFatalError(char const*, char const*) [/usr/local/bin/node]');
+          console.error(' 3: 0x101355430 v8::Utils::ReportOOMFailure(v8::internal::Isolate*, char const*, bool) [/usr/local/bin/node]');
+          process.exit(1);
+        }, 15000);
+      "
